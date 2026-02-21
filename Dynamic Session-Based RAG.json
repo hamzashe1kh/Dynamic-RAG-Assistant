@@ -1,0 +1,569 @@
+{
+  "name": "Dynamic Session-Based RAG",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        256,
+        432
+      ],
+      "id": "5ae66e8d-6db1-4525-a25a-c2e301def4cf",
+      "name": "Webhook",
+      "webhookId": "eb9c39e6-1f97-4848-b8aa-7d2c7fd55877"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "1",
+                    "leftValue": "={{ $json.body.action }}",
+                    "rightValue": "delete",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Delete Data"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "2",
+                    "leftValue": "={{ $json.body.action }}",
+                    "rightValue": "chat",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "3",
+                    "leftValue": "={{ $binary !== undefined && $binary.data !== undefined }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Upload & Chat"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "4",
+                    "leftValue": "={{ $json.body.action }}",
+                    "rightValue": "chat",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "5",
+                    "leftValue": "={{ $binary === undefined || $binary.data === undefined }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Chat Only"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        496,
+        432
+      ],
+      "id": "37105f7c-d71c-423c-ab35-c22ea8f0306e",
+      "name": "Router"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"output\": \"Session data cleared.\" }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1056,
+        192
+      ],
+      "id": "c0441c87-e02c-4aae-b477-d417f1dc2955",
+      "name": "Respond Deleted"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        816,
+        400
+      ],
+      "id": "8100962f-ebc8-44d2-8432-ecac9546452f",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $input.item.json.text || '';\nconst sessionId = $('Webhook').first().json.body.sessionId || 'default_session';\n\n// Increased chunk size and added overlap to prevent cutting code/sentences in half\nconst chunkSize = 1500; \nconst overlap = 200; \nconst chunks = [];\n\nfor (let i = 0; i < text.length; i += (chunkSize - overlap)) {\n  chunks.push({\n    json: {\n      text: text.slice(i, i + chunkSize),\n      metadata: {\n        sessionId: sessionId\n      }\n    }\n  });\n  \n  // Stop the loop if we have reached the end of the document\n  if (i + chunkSize >= text.length) break;\n}\n\nreturn chunks;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        368
+      ],
+      "id": "9fd0010f-1c89-4b96-93ca-7d661c5e634f",
+      "name": "Chunk & Attach ID"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1424,
+        592
+      ],
+      "id": "a663e4b1-d318-4115-88aa-38f63b5e4785",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "modelName": "embed-english-v3.0"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsCohere",
+      "typeVersion": 1,
+      "position": [
+        1216,
+        720
+      ],
+      "id": "6a9b5e39-f759-4b0e-91c9-aed299c32471",
+      "name": "Embeddings Cohere Insert",
+      "credentials": {
+        "cohereApi": {
+          "id": "CF4RUctoflxBLooP",
+          "name": "CohereApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "n8n-rag-v1",
+          "mode": "list",
+          "cachedResultName": "n8n-rag-v1"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        1280,
+        320
+      ],
+      "id": "ae235c83-6b0b-450b-9b1b-58984c1924b5",
+      "name": "Pinecone Insert",
+      "credentials": {
+        "pineconeApi": {
+          "id": "bY3WYu8KD7I1BGeA",
+          "name": "PineconeApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// We collapse the workflow back to 1 item (the original webhook request)\n// so the AI Agent only replies once, rather than for every inserted chunk.\nreturn [{ json: $('Webhook').first().json }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        256
+      ],
+      "id": "ce53f10d-559b-459a-bc22-53f74b05272d",
+      "name": "Restore Webhook Context"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Tell regarding the data in the pinecone according to the following input.\n\n{{ $json.body.chatInput }}",
+        "options": {
+          "systemMessage": "ROLE: \nYou are an intelligent Document & Resume Assistant. You have ONE tool: Pinecone. \n\nRULES:\n1. For EVERY user question, you MUST call the Pinecone tool first.\n\n2. Do NOT tell the user you are searching. Just do it.\n\n3. Use the information returned from the tool to answer the question.\n\n4. If the tool finds nothing, say: \"I couldn't find the answer in the provided documents.\""
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1808,
+        464
+      ],
+      "id": "5d323d7f-ff6b-40c3-aea3-ef39eb30ba4e",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "embed-english-v3.0"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsCohere",
+      "typeVersion": 1,
+      "position": [
+        2064,
+        880
+      ],
+      "id": "a5be0693-015b-45ed-ba3b-084d81ba3b45",
+      "name": "Embeddings Cohere Tool",
+      "credentials": {
+        "cohereApi": {
+          "id": "CF4RUctoflxBLooP",
+          "name": "CohereApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Work with the document",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "n8n-rag-v1",
+          "mode": "list"
+        },
+        "topK": 8,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        2000,
+        688
+      ],
+      "id": "e72e2573-6994-4a10-b865-6d5993bbf2d4",
+      "name": "Pinecone Tool",
+      "credentials": {
+        "pineconeApi": {
+          "id": "bY3WYu8KD7I1BGeA",
+          "name": "PineconeApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ \"output\": $json.output }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2128,
+        304
+      ],
+      "id": "256faba1-f9e0-41d0-a6ab-308a931521c4",
+      "name": "Respond to Chat"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://n8n-rag-v1-bd56ef7.svc.aped-4627-b74a.pinecone.io/vectors/delete",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Api-Key",
+              "value": "YOUR_PINECONE_APIKEY_HERE"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filter\": {\n    \"sessionId\": \"{{ $('Webhook').first().json.body.sessionId }}\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        720,
+        192
+      ],
+      "id": "b5b77ad6-3487-4e73-9cec-396ba042e882",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1712,
+        768
+      ],
+      "id": "97f38d3e-e63f-4727-87b5-d3a6925a2706",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "3pCcOOS3Xnw8ax3l",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 4
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        304
+      ],
+      "id": "98676469-a405-46ca-9936-88c3ba39684e",
+      "name": "Wait",
+      "webhookId": "1280fc4b-c4a3-462a-8dfc-299d12b0e6e2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Router": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Chunk & Attach ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chunk & Attach ID": {
+      "main": [
+        [
+          {
+            "node": "Pinecone Insert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pinecone Insert": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore Webhook Context": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Cohere Insert": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Pinecone Insert",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Pinecone Insert",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Cohere Tool": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Pinecone Tool",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pinecone Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Respond Deleted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Restore Webhook Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "2fc6474b-cd31-419f-852b-3f950aee0250",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "bb8f0d2b480e10d0a80e03ef46277bc303f5338241b9d7478aabc9d87b5306e8"
+  },
+  "id": "3CrpK7M1-rZnPpBPc9ogu",
+  "tags": []
+}

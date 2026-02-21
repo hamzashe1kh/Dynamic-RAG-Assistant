@@ -1,0 +1,17 @@
+# Sensitive Data & Environment Variables
+.env
+api_keys.txt
+secrets.json
+config.json
+
+# n8n Local Configs (if you ever move database files here)
+.n8n/
+binary_data/
+
+# OS Metadata (Hidden system files)
+Thumbs.db
+.DS_Store
+
+# Temporary files & Logs
+*.tmp
+*.log
